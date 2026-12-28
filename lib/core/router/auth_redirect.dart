@@ -1,3 +1,4 @@
+import 'package:wallet_unsaac/core/router/app_routes.dart';
 import 'package:wallet_unsaac/features/auth/presentation/blocs/auth_state.dart';
 
 /// Decide si una navegación debe redirigirse según el estado de sesión.
@@ -6,7 +7,7 @@ import 'package:wallet_unsaac/features/auth/presentation/blocs/auth_state.dart';
 /// widgets. El `GoRouter` la invoca en cada navegación y en cada cambio de
 /// [AuthState] gracias a `refreshListenable`.
 ///
-/// Matriz esperada:
+/// Matriz de acceso:
 /// | Estado                              | Ruta pública | Ruta privada |
 /// |-------------------------------------|--------------|--------------|
 /// | AuthAuthenticated                   | /wallet      | null         |
@@ -15,13 +16,13 @@ import 'package:wallet_unsaac/features/auth/presentation/blocs/auth_state.dart';
 ///
 /// `AuthLoading` se considera no autenticado a efectos de rutas: mientras se
 /// restaura la sesión no se debe mostrar información privada.
-///
-/// TODO(hito2): implementar la matriz anterior. La versión base devuelve
-/// `null` y deja pasar cualquier navegación.
-String? authRedirect({
-  required AuthState state,
-  required String location,
-}) {
-  // TODO(hito2): reemplazar por la lógica de guardián.
-  return null;
+String? authRedirect({required AuthState state, required String location}) {
+  final isPublic = AppRoutes.isPublic(location);
+  return switch (state) {
+    AuthAuthenticated() => isPublic ? AppRoutes.wallet : null,
+    AuthUnauthenticated() ||
+    AuthFailure() ||
+    AuthInitial() ||
+    AuthLoading() => isPublic ? null : AppRoutes.login,
+  };
 }

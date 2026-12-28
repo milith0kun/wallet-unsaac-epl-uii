@@ -9,8 +9,7 @@ import 'package:wallet_unsaac/features/auth/domain/errors/auth_exception.dart';
 abstract final class AuthErrorMessages {
   static const String invalidEmail =
       'El correo electrónico no tiene un formato válido.';
-  static const String invalidCredentials =
-      'Correo o contraseña incorrectos.';
+  static const String invalidCredentials = 'Correo o contraseña incorrectos.';
   static const String emailAlreadyInUse =
       'Ya existe una cuenta con ese correo electrónico.';
   static const String weakPassword =
@@ -40,13 +39,17 @@ abstract final class AuthErrorMapper {
       _ => null,
     };
 
-    if (code == null) return AuthErrorMessages.unknown;
-
-    // TODO(hito2): traduce los códigos de autenticación a los mensajes de
-    // AuthErrorMessages. Incluye al menos: invalid-email, user-not-found,
-    // wrong-password, invalid-credential, email-already-in-use,
-    // weak-password, too-many-requests, network-request-failed y
-    // user-disabled. Cualquier otro código debe devolver `unknown`.
-    return AuthErrorMessages.unknown;
+    return switch (code) {
+      'invalid-email' => AuthErrorMessages.invalidEmail,
+      'user-not-found' ||
+      'wrong-password' ||
+      'invalid-credential' => AuthErrorMessages.invalidCredentials,
+      'email-already-in-use' => AuthErrorMessages.emailAlreadyInUse,
+      'weak-password' => AuthErrorMessages.weakPassword,
+      'too-many-requests' => AuthErrorMessages.tooManyRequests,
+      'network-request-failed' => AuthErrorMessages.network,
+      'user-disabled' => AuthErrorMessages.userDisabled,
+      _ => AuthErrorMessages.unknown,
+    };
   }
 }

@@ -21,31 +21,33 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc({required AuthRepository repository})
     : _repository = repository,
       super(const AuthInitial()) {
-    on<AuthStarted>(_onStarted);
+    on<AuthStarted>(_onStarted, transformer: _restartable());
     on<AuthSignInRequested>(_onSignIn);
     on<AuthSignUpRequested>(_onSignUp);
     on<AuthSignOutRequested>(_onSignOut);
   }
 
   final AuthRepository _repository;
-  StreamSubscription<AppUser?>? _authSubscription;
 
-  /// Restaura la sesión y se suscribe a los cambios del proveedor.
+  /// Restaura la sesión y se suscribe a los cambios del proveedor con
+  /// `emit.forEach`.
   ///
-  /// Comportamiento esperado:
-  /// 1. Cancelar una suscripción anterior, si existe.
-  /// 2. Emitir [AuthLoading].
-  /// 3. Escuchar `repository.authStateChanges()`.
-  /// 4. Emitir [AuthAuthenticated] o [AuthUnauthenticated] según el usuario.
-  /// 5. Si el stream falla, emitir [AuthFailure] con el mensaje del mapper.
-  ///
-  /// TODO(hito2): implementar este flujo. La versión base no restaura la
-  /// sesión: por eso, al reiniciar la app, el usuario vuelve al login.
-  Future<void> _onStarted(
-    AuthStarted event,
-    Emitter<AuthState> emit,
-  ) async {
-    // TODO(hito2): reemplazar por la suscripción real.
+  /// El registro con [_restartable] cancela cualquier suscripción previa de
+  /// `authStateChanges()` al llegar un nuevo [AuthStarted]. Se omite `onError`
+  /// en `emit.forEach` para que un fallo del stream cancele la suscripción con
+  /// `cancelOnError: true` y se propague al `catch`, donde se emite
+  /// [AuthFailure] sin dejar suscripciones huérfanas.
+  Future<void> _onStarted(AuthStarted event, Emitter<AuthState> emit) async {
+    emit(const AuthLoading());
+    try {
+      await emit.forEach<AppUser?>(
+        _repository.authStateChanges(),
+        onData: _stateForUser,
+      );
+    } on Object catch (error) {
+      if (emit.isDone) return;
+      emit(AuthFailure(AuthErrorMapper.messageFor(error)));
+    }
   }
 
   Future<void> _onSignIn(
@@ -59,7 +61,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         password: event.password,
       );
       _emitUser(user, emit);
-    } on Exception catch (error) {
+    } on Object catch (error) {
       if (emit.isDone) return;
       emit(AuthFailure(AuthErrorMapper.messageFor(error)));
     }
@@ -76,7 +78,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         password: event.password,
       );
       _emitUser(user, emit);
-    } on Exception catch (error) {
+    } on Object catch (error) {
       if (emit.isDone) return;
       emit(AuthFailure(AuthErrorMapper.messageFor(error)));
     }
@@ -90,28 +92,84 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await _repository.signOut();
       _emitUser(null, emit);
-    } on Exception catch (error) {
+    } on Object catch (error) {
       if (emit.isDone) return;
       emit(AuthFailure(AuthErrorMapper.messageFor(error)));
     }
   }
 
+  static AuthState _stateForUser(AppUser? user) =>
+      user == null ? const AuthUnauthenticated() : AuthAuthenticated(user);
+
   /// Emite el estado de sesión solo si cambió. Evita estados duplicados cuando
   /// el repositorio también notifica el cambio por `authStateChanges`.
-  void _emitUser(
-    AppUser? user,
-    Emitter<AuthState> emit,
-  ) {
+  void _emitUser(AppUser? user, Emitter<AuthState> emit) {
     if (emit.isDone) return;
-    final AuthState next = user == null
-        ? const AuthUnauthenticated()
-        : AuthAuthenticated(user);
+    final next = _stateForUser(user);
     if (state != next) emit(next);
   }
+}
 
-  @override
-  Future<void> close() async {
-    await _authSubscription?.cancel();
-    return super.close();
-  }
+/// Transformador `switchMap` puro en Dart: al llegar un nuevo evento cancela el
+/// stream (y con ello el `Emitter` y la suscripción `emit.forEach`) del evento
+/// anterior antes de iniciar el nuevo.
+EventTransformer<E> _restartable<E>() {
+  return (events, mapper) {
+    final controller = StreamController<E>(sync: true);
+
+    controller.onListen = () {
+      StreamSubscription<E>? innerSubscription;
+      var isOuterDone = false;
+
+      final outerSubscription = events.listen(
+        (event) {
+          final previous = innerSubscription;
+          innerSubscription = null;
+          if (previous != null) {
+            unawaited(previous.cancel());
+          }
+
+          var innerDone = false;
+          late final StreamSubscription<E> next;
+          next = mapper(event).listen(
+            controller.add,
+            onError: controller.addError,
+            onDone: () {
+              innerDone = true;
+              if (identical(innerSubscription, next)) {
+                innerSubscription = null;
+                if (isOuterDone && !controller.isClosed) {
+                  controller.close();
+                }
+              }
+            },
+          );
+          if (!innerDone) {
+            innerSubscription = next;
+          } else if (isOuterDone && !controller.isClosed) {
+            controller.close();
+          }
+        },
+        onError: controller.addError,
+        onDone: () {
+          isOuterDone = true;
+          if (innerSubscription == null && !controller.isClosed) {
+            controller.close();
+          }
+        },
+      );
+
+      controller.onCancel = () {
+        final activeInner = innerSubscription;
+        innerSubscription = null;
+        final cancels = <Future<void>>[
+          outerSubscription.cancel(),
+          if (activeInner != null) activeInner.cancel(),
+        ];
+        return Future.wait<void>(cancels).then((_) {});
+      };
+    };
+
+    return controller.stream;
+  };
 }
