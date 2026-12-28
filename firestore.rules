@@ -3,22 +3,39 @@ rules_version = '2';
 // ---------------------------------------------------------------------------
 // REGLAS DE CLOUD FIRESTORE — WALLET UNSAAC
 //
-// ATENCIÓN: esta es la versión inicial (insegura) del repositorio base.
-// Permite leer y escribir cualquier documento a cualquier cliente. Es una
-// vulnerabilidad deliberada para el Hito 3.
-//
-// TODO(hito3): reemplazar por reglas que:
-//   1. exijan request.auth != null;
-//   2. comparen request.auth.uid == uid;
-//   3. cubran solo users/{uid}/transactions/{txId};
-//   4. no dejen ningún comodín global ni `if true`.
-//
-// Luego valida en el emulador o en Firebase Console con dos usuarios.
+// Principio de mínimo privilegio:
+//   - Solo usuarios autenticados acceden a su propia subcolección
+//     users/{uid}/transactions/{txId}.
+//   - Las escrituras (create y update) validan el esquema esperado por
+//     MovementMapper: campos exactos, tipos correctos, longitudes acotadas,
+//     monto positivo acotado y tipo dentro del dominio permitido.
+//   - Cualquier otra colección o documento queda denegado por defecto.
 // ---------------------------------------------------------------------------
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['title', 'category', 'amount', 'type', 'date'])
+        && data.keys().hasOnly(['title', 'category', 'amount', 'type', 'date'])
+        && data.title is string
+        && data.title.trim().size() > 0
+        && data.title.size() <= 100
+        && data.category is string
+        && data.category.trim().size() > 0
+        && data.category.size() <= 60
+        && data.amount is number
+        && data.amount > 0
+        && data.amount <= 1000000
+        && data.type is string
+        && data.type in ['income', 'expense']
+        && data.date is timestamp;
+    }
+
+    match /users/{uid}/transactions/{txId} {
+      allow read, delete: if request.auth != null
+        && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && isValidTransaction(request.resource.data);
     }
   }
 }
