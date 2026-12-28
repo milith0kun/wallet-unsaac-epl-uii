@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:wallet_unsaac/features/wallet/domain/entities/wallet_summary.dart';
 import 'package:wallet_unsaac/features/wallet/domain/repositories/wallet_repository.dart';
@@ -19,7 +21,7 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
   MovementsBloc({required WalletRepository repository})
     : _repository = repository,
       super(const MovementsInitial()) {
-    on<MovementsStarted>(_onStarted);
+    on<MovementsStarted>(_onStarted, transformer: _restartable());
     on<MovementAdded>(_onAdded);
     on<MovementUpdated>(_onUpdated);
     on<MovementRemoved>(_onRemoved);
@@ -39,17 +41,16 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
       'No se pudo eliminar el movimiento.';
   static const String clearFailureMessage = 'No se pudo vaciar el historial.';
 
-  /// Inicia la escucha del resumen con `emit.forEach`.
+  /// Inicia o reinicia la escucha del resumen con `emit.forEach`.
   ///
-  /// El handler permanece activo mientras el stream esté vivo, por lo que
-  /// puede emitir [MovementsReady] en cada cambio. Los demás eventos se
-  /// procesan de forma concurrente (comportamiento por defecto de `Bloc`), de
-  /// modo que un alta o una baja no quedan bloqueadas por la escucha.
+  /// El registro con [_restartable] cancela cualquier suscripción previa de
+  /// `watchSummary()` al llegar un nuevo [MovementsStarted] (p. ej. al pulsar
+  /// «Actualizar» o «Reintentar»). Las escrituras siguen ejecutándose de forma
+  /// concurrente para no quedar bloqueadas por la escucha.
   ///
-  /// TODO(hito1): la versión base captura el error del stream y lo descarta.
-  /// Debes emitir `MovementsFailure(loadFailureMessage)` cuando la lectura
-  /// falle y comprobar `emit.isDone`. Al fallar, `emit.forEach` cancela la
-  /// suscripción; un nuevo `MovementsStarted` puede reintentar la carga.
+  /// Se omite `onError` en `emit.forEach` para que un error del stream cancele
+  /// la suscripción automáticamente y se propague al `catch`, donde se emite
+  /// [MovementsFailure] sin dejar suscripciones huérfanas.
   Future<void> _onStarted(
     MovementsStarted event,
     Emitter<MovementsState> emit,
@@ -60,48 +61,123 @@ class MovementsBloc extends Bloc<MovementsEvent, MovementsState> {
         _repository.watchSummary(),
         onData: MovementsReady.new,
       );
-    } on Exception {
-      // TODO(hito1): emitir MovementsFailure(loadFailureMessage) si el stream
-      // falla. La versión base deja el estado en carga.
+    } on Object {
+      if (emit.isDone) return;
+      emit(const MovementsFailure(loadFailureMessage));
     }
   }
 
-  /// TODO(hito1): envolver la operación en try/catch y emitir
-  /// `MovementsFailure(addFailureMessage)` si falla. En éxito no se emite un
-  /// estado: el stream notifica el nuevo resumen.
-  Future<void> _onAdded(
-    MovementAdded event,
-    Emitter<MovementsState> emit,
-  ) async {
-    await _repository.addMovement(event.movement);
-  }
+  Future<void> _onAdded(MovementAdded event, Emitter<MovementsState> emit) =>
+      _runMutation(
+        () => _repository.addMovement(event.movement),
+        emit: emit,
+        failureMessage: addFailureMessage,
+      );
 
-  /// TODO(hito1): implementar la actualización siguiendo el mismo patrón que
-  /// el alta: llamar a `updateMovement`, capturar excepciones y emitir
-  /// `MovementsFailure(updateFailureMessage)` si falla. En éxito, el stream
-  /// emite el resumen actualizado.
   Future<void> _onUpdated(
     MovementUpdated event,
     Emitter<MovementsState> emit,
-  ) async {
-    // TODO(hito1): reemplazar este cuerpo vacío.
-  }
+  ) => _runMutation(
+    () => _repository.updateMovement(event.movement),
+    emit: emit,
+    failureMessage: updateFailureMessage,
+  );
 
-  /// TODO(hito1): capturar errores y emitir
-  /// `MovementsFailure(removeFailureMessage)`.
   Future<void> _onRemoved(
     MovementRemoved event,
     Emitter<MovementsState> emit,
-  ) async {
-    await _repository.removeMovement(event.movementId);
-  }
+  ) => _runMutation(
+    () => _repository.removeMovement(event.movementId),
+    emit: emit,
+    failureMessage: removeFailureMessage,
+  );
 
-  /// TODO(hito1): capturar errores y emitir
-  /// `MovementsFailure(clearFailureMessage)`.
   Future<void> _onCleared(
     MovementsCleared event,
     Emitter<MovementsState> emit,
-  ) async {
-    await _repository.clearMovements();
+  ) => _runMutation(
+    _repository.clearMovements,
+    emit: emit,
+    failureMessage: clearFailureMessage,
+  );
+
+  /// Ejecuta una escritura contra el repositorio y traduce cualquier fallo en
+  /// [MovementsFailure]. En éxito no emite estado: el stream de lectura
+  /// notifica el resumen actualizado.
+  Future<void> _runMutation(
+    Future<void> Function() action, {
+    required Emitter<MovementsState> emit,
+    required String failureMessage,
+  }) async {
+    try {
+      await action();
+    } on Object {
+      if (emit.isDone) return;
+      emit(MovementsFailure(failureMessage));
+    }
   }
+}
+
+/// Transformador `switchMap` puro en Dart: al llegar un nuevo evento cancela el
+/// stream (y con ello el `Emitter` y la suscripción `emit.forEach`) del evento
+/// anterior antes de iniciar el nuevo.
+EventTransformer<E> _restartable<E>() {
+  return (events, mapper) {
+    final controller = StreamController<E>(sync: true);
+
+    controller.onListen = () {
+      StreamSubscription<E>? innerSubscription;
+      var isOuterDone = false;
+
+      final outerSubscription = events.listen(
+        (event) {
+          final previous = innerSubscription;
+          innerSubscription = null;
+          if (previous != null) {
+            unawaited(previous.cancel());
+          }
+
+          var innerDone = false;
+          late final StreamSubscription<E> next;
+          next = mapper(event).listen(
+            controller.add,
+            onError: controller.addError,
+            onDone: () {
+              innerDone = true;
+              if (identical(innerSubscription, next)) {
+                innerSubscription = null;
+                if (isOuterDone && !controller.isClosed) {
+                  controller.close();
+                }
+              }
+            },
+          );
+          if (!innerDone) {
+            innerSubscription = next;
+          } else if (isOuterDone && !controller.isClosed) {
+            controller.close();
+          }
+        },
+        onError: controller.addError,
+        onDone: () {
+          isOuterDone = true;
+          if (innerSubscription == null && !controller.isClosed) {
+            controller.close();
+          }
+        },
+      );
+
+      controller.onCancel = () {
+        final activeInner = innerSubscription;
+        innerSubscription = null;
+        final cancels = <Future<void>>[
+          outerSubscription.cancel(),
+          if (activeInner != null) activeInner.cancel(),
+        ];
+        return Future.wait<void>(cancels).then((_) {});
+      };
+    };
+
+    return controller.stream;
+  };
 }
