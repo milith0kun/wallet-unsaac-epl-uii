@@ -29,17 +29,20 @@ abstract final class DashboardCalculator {
       return const DashboardData.empty();
     }
 
+    final hasDateBounds = fromDay != null || toDay != null;
     final filtered = <Movement>[];
     for (final movement in movements) {
       if (filter.type != null && movement.type != filter.type) {
         continue;
       }
-      final day = dateOnly(movement.date);
-      if (fromDay != null && day.isBefore(fromDay)) {
-        continue;
-      }
-      if (toDay != null && day.isAfter(toDay)) {
-        continue;
+      if (hasDateBounds) {
+        final day = dateOnly(movement.date);
+        if (fromDay != null && day.isBefore(fromDay)) {
+          continue;
+        }
+        if (toDay != null && day.isAfter(toDay)) {
+          continue;
+        }
       }
       filtered.add(movement);
     }
