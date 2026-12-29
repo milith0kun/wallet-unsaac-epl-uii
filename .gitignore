@@ -43,3 +43,15 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Credenciales, firma Android y variables de entorno (nunca versionar)
+android/key.properties
+key.properties
+*.jks
+*.keystore
+*.p12
+android/keystore/
+android/app/google-services.json
+google-services.json
+.env
+.env.*

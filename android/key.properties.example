@@ -1,0 +1,7 @@
+# Plantilla de credenciales de firma para release (NO contiene secretos reales).
+# Copia este archivo como android/key.properties (ignorado en .gitignore) y
+# completa tus credenciales locales. NUNCA versiones key.properties ni el .jks.
+storePassword=CAMBIAR_POR_PASSWORD_DEL_KEYSTORE
+keyPassword=CAMBIAR_POR_PASSWORD_DE_LA_CLAVE
+keyAlias=wallet-unsaac
+storeFile=../../keystore_privado/wallet-unsaac.jks

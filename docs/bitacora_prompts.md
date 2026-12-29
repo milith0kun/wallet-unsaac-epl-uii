@@ -1,28 +1,50 @@
 # Bitácora de prompts — Wallet UNSAAC RC 2
 
-> **Plantilla.** Registra aquí cada ejecución relevante. El informe incluye una
-> versión resumida; conserva esta bitácora en el repositorio para trazabilidad.
-> No pegues secretos ni datos personales.
+Registro trazable de las interacciones ejecutadas con **Antigravity (Google / Gemini)** bajo el método Devin (contexto, alcance, criterios verificables, iteración `P×R` y revisión adversarial) durante el desarrollo de **Wallet UNSAAC RC 2.0** por **Edmil Jampier Saire Bustamante (Código `174449`)**, EPIIS – UNSAAC, Semestre 2026-II. No incluye secretos ni datos personales de terceros.
 
 | ID | Fecha | Herramienta / modelo | Hito | Prompt (resumen) | Respuesta de la IA (síntesis) | Decisión (aceptado / corregido / rechazado) | Verificación |
 |---|---|---|---|---|---|---|---|
-| P0 | | | Exploración | | | | |
-| P1 | | | Plan | | | | |
-| P2 | | | H1 | | | | |
-| P3 | | | H2 | | | | |
-| P4 | | | H3 | | | | |
-| P5 | | | H4 | | | | |
-| P6 | | | H4 | | | | |
-| P7 | | | H5 | | | | |
-| P8 | | | H5 | | | | |
-| P9 | | | Cierre | | | | |
-| R1 | | | Corrección | | | | |
-| R2 | | | Corrección | | | | |
+| P0 | 28/12/2026 | Antigravity (Google / Gemini — Coordinador) | Exploración | Mapear arquitectura, flujos, todos los `TODO(hito1)`–`TODO(hito5)` y 5 riesgos técnicos sin modificar archivos. | Inventario completo de capas, símbolos, pruebas base/aceptación y riesgos (stream de `auth_bloc`, manejo de `firebase_options.dart`, brechas H5). | Aceptado | Commit base `b5bbb04`; `flutter analyze` (0 issues), `test/base` (`30/30`), `test/acceptance` (`+5 / -41`). |
+| P1 | 28/12/2026 | Antigravity (Google / Gemini — Coordinador) | Plan | Diseñar plan ejecutable H1–H5 con commits atómicos en `release/2.0-rc2`, pruebas propias, estrategia multiagente y manejo seguro de credenciales. | Hoja de ruta en 5 hitos con checkpoints de auditoría QA adversarial (`R-H1`..`R-H4b`) y keystore release fuera del repo. | Aceptado | Contrastado con la guía EPL-UII y `test/acceptance/hito*.dart`. |
+| P2 | 28/12/2026 | Antigravity (Google / Gemini — `flutter-implementer` + `qa-code-reviewer`) | H1 | Implementar `MovementUpdated`, manejo de errores en mutaciones/stream con `emit.forEach` y pruebas en `movements_bloc_test.dart`. | Implementó `MovementUpdated`, `_runMutation` y 4 pruebas. Auditoría `R-H1` detectó 3 hallazgos ALTO (fuga de suscripción al re-disparar `MovementsStarted`, `on Exception` sin capturar `Error`, falso positivo en `verify:`). | Corregido (derivó en `P2-R1`) | `hito1_movements_bloc_test.dart` (`6/6`), pero bloqueado por `R-H1` antes de commit. |
+| P2-R1 | 28/12/2026 | Antigravity (Google / Gemini — `flutter-implementer` + `qa-code-reviewer`) | H1 (Reparación) | Corregir hallazgos de `R-H1`: `_restartable()`, `on Object`, eliminar guardas muertas y pruebas resistentes a mutación antes de `close()`. | Añadió `EventTransformer` `_restartable()` puro en Dart, `on Object` y 8 pruebas anti-mutación en `test/base/movements_bloc_test.dart`. | Aceptado | Commit `db028fe`; `hito1` (`6/6`), `test/base` (`38/38`), `flutter analyze` (`0`), re-auditoría QA aprobada. |
+| P3 | 28/12/2026 | Antigravity (Google / Gemini — `flutter-implementer` + `qa-code-reviewer`) | H2 | Implementar `AuthStarted` con `emit.forEach` + `_restartable()`, mapear 9 códigos en `AuthErrorMapper`, implementar `authRedirect` y pruebas propias. | Eliminó `_authSubscription`, unificó mensajes sin enumerar correos, implementó matriz exhaustiva de rutas y 6 pruebas en `test/base/auth_hito2_test.dart`. | Aceptado | Commit `3cfefd2`; `hito2` (`12/12`), `auth_bloc_test` (`3/3`), `auth_hito2_test` (`6/6`), `app_smoke_test` (`1/1`), `R-H2` aprobada. |
+| P4 | 28/12/2026 | Antigravity (Google / Gemini — `flutter-implementer` + `qa-code-reviewer`) | H3 | Implementar `FirestoreWalletRepository` aislado por `uid` con `WriteBatch`, `firestore.rules` estrictas y pruebas unitarias. | Implementó CRUD, batch y reglas sin comodines ni `if true`. Auditoría `R-H3` señaló `FirebaseException` sin envolver, falta de cotas máximas en reglas y pruebas de batch/uid dinámico. | Corregido (derivó en `P4-R1`) | `hito3` (`10/10`) en verde, pero retenido por `R-H3` para endurecimiento. |
+| P4-R1 | 28/12/2026 | Antigravity (Google / Gemini — `flutter-implementer` + `qa-code-reviewer`) | H3 (Reparación) | Envolver `FirebaseException` en `WalletDataException`, añadir cotas en `firestore.rules` y probar `WriteBatch` + `uidProvider` dinámico. | Agregó `_mapWriteError`, cotas `title <= 100`, `category <= 60`, `amount <= 1 000 000` y `_BatchSpyFirestore` (`11` pruebas propias). | Aceptado | Commit `9e49732`; `21/21` pruebas H3 en verde + **`16/16`** pruebas en vivo en Cloud Firestore Emulator (`127.0.0.1:8080`). |
+| P5 | 28/12/2026 | Antigravity (Google / Gemini — `flutter-implementer` + `qa-code-reviewer`) | H4a | Implementar manejo ordenado de errores HTTP/red/timeout/JSON en `HttpWeatherRepository`, `WeatherRetryRequested` y pruebas con `MockClient`. | Implementó 8 cláusulas `on` ordenadas, `_onRetry => _fetch(emit)` y 7 pruebas en `test/base/http_weather_repository_test.dart` (incluye widget test de `WeatherCard`). | Aceptado | Commit `6c23e96`; `hito4_weather` (`7/7`), `weather_bloc` (`2/2`), `weather_snapshot` (`4/4`), `http_weather` (`7/7`), `R-H4a` aprobada. |
+| P6 | 28/12/2026 | Antigravity (Google / Gemini — `flutter-implementer` + `qa-code-reviewer`) | H4b | Implementar `DashboardCalculator.calculate`, `CategoryChart` (`PieChart`) y `MonthlyChart` (`BarChart`) con estados vacíos y pruebas. | Implementó cálculo y ambas gráficas. Auditoría `R-H4b` marcó 3 hallazgos MEDIO (`barWidth` mínimo de `8 px` en 24 meses a `320 px`, etiquetas repetidas en saldos pequeños y falta de aserciones internas). | Corregido (derivó en `P6-R1`) | `hito4_dashboard` (`11/11`) en verde, pero ajustado antes de integrar. |
+| P6-R1 | 28/12/2026 | Antigravity (Google / Gemini — `flutter-implementer` + `qa-code-reviewer`) | H4b (Reparación) | Reducir piso `barWidth` a `3.0 px`, adaptar formato de eje a `appliedInterval`, proteger tooltip y añadir pruebas anti-mutación. | Corrigió escala/formato en `MonthlyChart`, unificó redondeo en `CategoryChart` y amplió `test/base/dashboard_hito4_test.dart` a 10 pruebas. | Aceptado | Commit `f60fe19`; `21/21` pruebas H4b en verde, `flutter analyze` (`0` issues). |
+| P7 | 28/12/2026 | Antigravity (Google / Gemini — `flutter-implementer` + Coordinador) | H5a | Ampliar cobertura con pruebas de widgets (`test/widget/`), perfilar arranque/frames/memoria en `--profile` y ejecutar microbenchmark de 1 000 movimientos. | Creó 20 pruebas en `test/widget/` (`90.77 %` cobertura) y midió arranque (`1,220.93 ms`), timeline (`359` frames, `0 %` jank UI), PSS (`138.05→139.77 MiB`) y Open-Meteo (`174.5 ms` tibio). El benchmark detectó `9.380 ms` sin filtro. | Corregido (derivó en `P7-R1`) | Suite `138/138` en verde y captura `../capturas/devtools_rendimiento.png`; cuello de botella confirmado. |
+| P7-R1 | 28/12/2026 | Antigravity (Google / Gemini — `flutter-implementer`) | H5a (Optimización) | Evitar llamadas a `dateOnly(movement.date)` en `DashboardCalculator.calculate` cuando no hay cotas de fecha activas. | Añadió guarda booleana `hasDateBounds` (evalúa `dateOnly` solo con `fromDay`/`toDay`) en `dashboard_calculator.dart`. | Aceptado | Commit `63402fa`; mediana `9.380 ms` → **`0.170 ms`** (**55.2×**, `-98.2 %`); `138/138` pruebas y `90.77 %` cobertura (`1 445 / 1 592`). |
+| P8 | 28/12/2026 | Antigravity (Google / Gemini — Coordinador + `doc-report-specialist`) | H5b | Configurar permiso `INTERNET`, firma release condicional, `.gitignore`, compilar/verificar AAB firmado, probar reglas en emulador y completar `docs/` y `README.md`. | Configuró Android/Gradle, generó keystore externo RSA 2048, compiló `app-release.aab` (`53.51 MB`, `jarsigner -verify` OK), validó `16/16` en Firestore Emulator y completó los 5 documentos técnicos. | Aceptado | `bash tool/verificar_entrega.sh --coverage` (`0` fallos, `2` avisos); `0` coincidencias de credenciales en `docs/` y `README.md`. |
+| P9 | 28/12/2026 | Antigravity (Google / Gemini — Coordinador + `doc-report-specialist`) | Cierre | Ejecutar verificación integral final, commit de cierre, etiqueta `v2.0.0-rc2` en `release/2.0-rc2` y generar informe académico DOCX/PDF. | Cierre de repositorio, etiqueta remota y consolidación del informe final conforme a la plantilla UNSAAC. | Programado / En cierre final | Pendiente de ejecución de commit H5b/P9, push de etiqueta `v2.0.0-rc2` y revisión visual del PDF. |
 
 ## Notas de iteración
 
-- **Fallo detectado:**
-- **Cómo se diagnosticó:**
-- **Prompt de reparación usado:**
-- **Prueba de regresión agregada:**
-- **Aprendizaje:**
+### Iteración 1 — `P2-R1` (Hito 1 · `MovementsBloc`)
+- **Fallo detectado:** (1) re-disparar `MovementsStarted` podía acumular suscripciones concurrentes; (2) `on Exception` dejaba escapar `Error` (`TypeError`/`StateError`); (3) la prueba de cancelación en `verify:` daba falso positivo porque `bloc_test 10.0.0` cierra el bloc antes de ejecutar `verify:`.
+- **Cómo se diagnosticó:** revisión adversarial `R-H1` del diff de `movements_bloc.dart` e inspección del orden de ejecución de `bloc_test 10.0.0` y `bloc 9.2.2`.
+- **Prompt de reparación usado:** `P2-R1` (ver registro verbatim en `../anexo_a_prompts_reales.md`).
+- **Prueba de regresión agregada:** 4 pruebas nuevas en `test/base/movements_bloc_test.dart` (cancelación asertada antes de `close()`, re-disparo sobre stream vivo, `TypeError`/`StateError` y no emisión manual de `MovementsReady`).
+- **Aprendizaje:** el paso de las pruebas de aceptación no garantiza ausencia de fugas ni cobertura ante mutaciones; la auditoría adversarial previa al commit evitó bugs latentes en producción.
+
+### Iteración 2 — `P4-R1` (Hito 3 · `FirestoreWalletRepository` y `firestore.rules`)
+- **Fallo detectado:** `FirestoreWalletRepository` exponía `FirebaseException` crudo sin traducción a `WalletDataException`, `firestore.rules` carecía de cotas superiores de tamaño/monto y `WriteBatch` no tenía prueba anti-mutación.
+- **Cómo se diagnosticó:** revisión adversarial `R-H3` contrastando simetría de contratos entre `InMemoryWalletRepository` y `FirestoreWalletRepository`, más verificación CEL en emulador.
+- **Prompt de reparación usado:** `P4-R1` (ver registro verbatim en `../anexo_a_prompts_reales.md`).
+- **Prueba de regresión agregada:** `_BatchSpyFirestore` (`0`/`1`/`2` batches), cambio dinámico de `uidProvider` con colisión de `txId` y validación de `id: '   '` en `test/base/firestore_wallet_repository_test.dart`, más 6 payloads inválidos verificados en vivo en Firestore Emulator.
+- **Aprendizaje:** validar reglas en el emulador real complementa las limitaciones de `FakeFirebaseFirestore` y asegura paridad con el servidor.
+
+### Iteración 3 — `P6-R1` (Hito 4b · `MonthlyChart` y `CategoryChart`)
+- **Fallo detectado:** barras solapadas en series de 24 meses a `320 px` (`barWidth` piso `8 px`), etiquetas repetidas en ejes con montos `< S/ 5` y ausencia de aserciones sobre `PieChartData.sections` y barras negativas.
+- **Cómo se diagnosticó:** revisión adversarial `R-H4b` sobre el cálculo geométrico de `MonthlyChart` y cobertura de mutación de `test/base/dashboard_hito4_test.dart`.
+- **Prompt de reparación usado:** `P6-R1` (ver registro verbatim en `../anexo_a_prompts_reales.md`).
+- **Prueba de regresión agregada:** 4 pruebas en `test/base/dashboard_hito4_test.dart` inspeccionando secciones de `PieChart`, `BarChartRodData.toY < 0`, saldos pequeños y render en `ListView` de `320 px` con 24 meses.
+- **Aprendizaje:** probar únicamente `find.byType(BarChart)` es insuficiente; inspeccionar la geometría y los datos del widget previene defectos visuales en pantallas pequeñas.
+
+### Iteración 4 — `P7-R1` (Hito 5a · Optimización de `DashboardCalculator`)
+- **Fallo detectado:** al procesar 1 000 movimientos sin filtro de fechas, `DashboardCalculator.calculate` tomaba una mediana de `9.380 ms` por invocar `dateOnly(movement.date)` en cada iteración.
+- **Cómo se diagnosticó:** microbenchmark controlado (100 corridas en caliente) diseñado durante `P7` junto con `test/widget/weather_and_benchmark_test.dart`.
+- **Prompt de reparación usado:** `P7-R1` (ver registro verbatim en `../anexo_a_prompts_reales.md`).
+- **Prueba de regresión agregada:** verificación determinista de totales, orden de categorías, 12 balances mensuales y filtro de 6 meses sobre 1 000 registros en `test/widget/weather_and_benchmark_test.dart`.
+- **Aprendizaje:** medir antes de optimizar permite intervenciones mínimas de alto impacto (`9.380 ms` → `0.170 ms`, aceleración de **55.2×**) sin sacrificar legibilidad ni contratos públicos.
