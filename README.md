@@ -12,7 +12,7 @@ la **Evaluación Práctica de Laboratorio de la Unidad II (EPL-UII)**:
 - **Versión:** `2.0.0+2` (release candidate 2).
 - **Plataforma:** Android (`pe.edu.unsaac.wallet_unsaac` · `minSdk 24`, `targetSdk 36`, `compileSdk 36`).
 - **Entorno verificado:** Flutter `3.44.9` · Dart `3.12.2` · DevTools `2.57.0` · Git `2.56.1` · Firebase CLI `15.11.0` · OpenJDK `21.0.11` · Windows 11 · Android Emulator `sdk_gphone64_x86_64` (`emulator-5554`, Android 16 / API 36).
-- **Estado final:** **Hitos H1–H5 completados.** `flutter analyze` termina sin observaciones (`No issues found!`), **138/138 pruebas en verde** (46 aceptación + 72 base + 20 widget), cobertura de líneas **`90.77 %` (`1 445 / 1 592`)**, reglas de Cloud Firestore validadas en vivo (**16/16** en Cloud Firestore Emulator) y App Bundle de release firmado y verificado (**`53.51 MB`**, `jarsigner -verify`: `jar verified.`).
+- **Estado final:** **Hitos H1–H5 y cierre P9 completados.** `flutter analyze` termina sin observaciones (`No issues found!`), **138/138 pruebas en verde** (46 aceptación + 72 base + 20 widget), cobertura de líneas **`90.83 %` (`1 446 / 1 592`)**, reglas de Cloud Firestore validadas en vivo (**16/16** en Cloud Firestore Emulator) y App Bundle de release firmado y verificado desde `HEAD` (**`53.51 MB`**, `jarsigner -verify`: `jar verified.`).
 
 > Todas las pruebas originales de `test/acceptance/` permanecen intactas y
 > aprueban en su totalidad (`46/46`). Cada hito fue implementado en commits
@@ -28,7 +28,7 @@ Android SDK / emulador (`API 36`), OpenJDK `21.0.11`, Git `2.56.1` y
 flutter pub get
 flutter analyze
 flutter test                          # suite completa: 138/138 en verde
-flutter test --coverage               # cobertura: 90.77 % (1 445 / 1 592 líneas)
+flutter test --coverage               # cobertura: 90.83 % (1 446 / 1 592 líneas)
 bash tool/verificar_entrega.sh --coverage
 flutter run                           # modo demo, sin credenciales Firebase
 ```
@@ -107,8 +107,9 @@ Decisiones relevantes:
 | H3 · Firestore y reglas | `9e49732` | `FirestoreWalletRepository` por `uid`, `WriteBatch` (<= 500 ops), `_mapWriteError` y `firestore.rules` con `isValidTransaction` | `firestore_wallet_repository.dart`, `firestore.rules` | `hito3_*` (`10/10`) + `firestore_wallet_repository_test.dart` (`11/11`) + **16/16** emulador | Completado |
 | H4a · Cliente REST Open-Meteo | `6c23e96` | Orden estricto de excepciones en `HttpWeatherRepository.fetchCurrent()`, `WeatherRetryRequested` | `http_weather_repository.dart`, `weather_bloc.dart` | `hito4_weather_test.dart` (`7/7`) + `http_weather_repository_test.dart` (`7/7`) | Completado |
 | H4b · Panel y gráficas | `f60fe19` | `DashboardCalculator.calculate` con filtros/ordenamiento, `CategoryChart` (`PieChart`) y `MonthlyChart` (`BarChart`) | `dashboard_calculator.dart`, `category_chart.dart`, `monthly_chart.dart` | `hito4_dashboard_test.dart` (`11/11`) + `dashboard_hito4_test.dart` (`10/10`) | Completado |
-| H5a · Calidad y rendimiento | `63402fa` | Suite `test/widget/` (`20` pruebas), cobertura `90.77 %`, perfilado `--profile` y optimización `hasDateBounds` (`55.2×`) | `dashboard_calculator.dart`, `test/widget/*.dart` | `138/138` totales · benchmark 1 000 mov. (`9.380 ms` → `0.170 ms`) | Completado |
-| H5b · Seguridad y release | Cierre H5b | Permiso `INTERNET`, firma condicional en Gradle, `key.properties.example`, `.gitignore`, AAB firmado y `docs/` | `AndroidManifest.xml`, `build.gradle.kts`, `.gitignore`, `docs/`, `README.md` | `tool/verificar_entrega.sh --coverage` (`0` fallos) + `jarsigner -verify` | Completado |
+| H5a · Calidad y rendimiento | `63402fa` | Suite `test/widget/` (`20` pruebas), cobertura `90.83 %`, perfilado `--profile` y optimización `hasDateBounds` (`55.2×`) | `dashboard_calculator.dart`, `test/widget/*.dart` | `138/138` totales · benchmark 1 000 mov. (`9.380 ms` → `0.170 ms`) | Completado |
+| H5b · Seguridad y release | `fe98066` | Permiso `INTERNET`, firma condicional en Gradle, `key.properties.example`, `.gitignore`, AAB firmado y `docs/` | `AndroidManifest.xml`, `build.gradle.kts`, `.gitignore`, `docs/`, `README.md` | `tool/verificar_entrega.sh --coverage` (`0` fallos) + `jarsigner -verify` | Completado |
+| Cierre · Auditoría P9 | `v2.0.0-rc2` | Revisión adversarial del diff completo, recompilación de AAB desde `HEAD` (`H-01`), ajuste documental (`H-02`) y etiqueta remota | `docs/`, `README.md`, `app-release.aab` | `138/138`, `90.83 %`, `Fallos: 0`, SHA-256 actualizado | Completado |
 
 ### Estado verificado de las pruebas y cobertura
 
@@ -125,10 +126,10 @@ Cobertura medida con `flutter test --coverage` (`coverage/lcov.info`):
 | Capa | Líneas cubiertas | Total líneas | Porcentaje |
 |---|---:|---:|---:|
 | Dominio | 136 | 143 | `95.10 %` |
-| Datos | 224 | 257 | `87.16 %` |
-| Presentación | 933 | 1 009 | `92.47 %` |
+| Datos | 223 | 257 | `86.77 %` |
+| Presentación | 935 | 1 009 | `92.67 %` |
 | Core / App | 152 | 183 | `83.06 %` |
-| **Total global** | **1 445** | **1 592** | **`90.77 %`** |
+| **Total global** | **1 446** | **1 592** | **`90.83 %`** |
 
 ## Verificación de la entrega
 
@@ -146,7 +147,7 @@ verificado como ignorado en `.gitignore`).
 El script valida:
 
 - `flutter analyze` sin observaciones y suite completa (`138/138`) en verde;
-- cobertura de líneas >= `70 %` (`90.77 %` alcanzado);
+- cobertura de líneas >= `70 %` (`90.83 %` alcanzado);
 - `firestore.rules` sin comodín global ni `if true`, con aislamiento por `uid`;
 - `android.permission.INTERNET` en el manifiesto principal;
 - `android/key.properties.example`, firma condicional en Gradle y exclusiones en `.gitignore`;
@@ -221,11 +222,11 @@ tibio (`176 ms`, `173 ms`) con un payload de **`432 bytes`**.
 GRADLE_OPTS='-Dorg.gradle.project.kotlin.incremental=false' flutter build appbundle --release
 ```
 
-Artefacto generado y verificado (`28/12/2026`):
+Artefacto generado y verificado (`28/12/2026`, recompilado desde `HEAD` tras auditoría P9):
 
 - **Ruta local:** `build/app/outputs/bundle/release/app-release.aab` (copia de resguardo fuera del repo en `../wallet_unsaac_v2.0.0-rc2_release.aab`).
-- **Tamaño:** **`53.51 MB`** (`56,112,991 bytes`).
-- **SHA-256:** `8352D7497AAC3F8BC4B6BB6D92D0B15DFF388CCE66C093E1CBEBEA7D1457289D`.
+- **Tamaño:** **`53.51 MB`** (`56,112,759 bytes`).
+- **SHA-256:** `5D454CE8EDDC91BF7DB5C5DE9263ED023C4D26C1A091ABBE8218148479B845CA`.
 - **Verificación de firma:** `jarsigner -verify` → `jar verified.`; `keytool -printcert` → `CN=Edmil Jampier Saire Bustamante, OU=EPIIS, O=UNSAAC, L=Cusco, ST=Cusco, C=PE` (`SHA384withRSA`, clave RSA 2048).
 - **Distribución:** alcance estrictamente académico; **no publicado en Google Play Store**.
 
@@ -234,6 +235,7 @@ Artefacto generado y verificado (`28/12/2026`):
 ```bash
 git switch release/2.0-rc2
 git log --oneline
+# fe98066 chore(release): manifest INTERNET, firma condicional, .gitignore y documentación
 # 63402fa test: amplía suite de widgets (90.8 % cobertura) y optimiza DashboardCalculator
 # f60fe19 feat(dashboard): cálculo con filtros y gráficas PieChart y BarChart
 # 6c23e96 feat(weather): cliente REST Open-Meteo con excepciones de dominio y reintento

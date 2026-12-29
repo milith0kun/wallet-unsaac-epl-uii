@@ -75,9 +75,9 @@ Pruebas de aislamiento y validación de esquema ejecutadas **en vivo** contra Cl
 
 | Caso | Usuario A | Usuario B | Resultado esperado | Evidencia |
 |---|---|---|---|---|
-| Leer colección propia (y CRUD completo del dueño) | `user-a` sobre `/users/user-a/transactions/{txId}` | — | Permitido (`HTTP 200`) | Caso 1 en Firestore Emulator (`127.0.0.1:8080`): create, read, update y delete con payload válido respondieron `HTTP 200`. |
-| Leer colección ajena | `user-a` sobre `/users/user-b/transactions/{txId}` | `user-b` (propietario) | Denegado (`HTTP 403`) | Caso 2 en Firestore Emulator: lectura cruzada rechazada con `HTTP 403 PERMISSION_DENIED`. |
-| Crear documento en ruta ajena | `user-a` escribe en `/users/user-b/transactions/{txId}` | `user-b` (propietario) | Denegado (`HTTP 403`) | Caso 2 en Firestore Emulator: escritura/actualización/borrado cruzado rechazados con `HTTP 403 PERMISSION_DENIED`. |
+| Leer colección propia (y alta/lectura/baja del dueño) | `user-a` sobre `/users/user-a/transactions/{txId}` | — | Permitido (`HTTP 200`) | Caso 1 en Firestore Emulator (`127.0.0.1:8080`): `PATCH` (creación `1a`), `GET` (`1b`) y `DELETE` (`1c`) con payload válido respondieron `HTTP 200`. |
+| Leer colección ajena | `user-a` sobre `/users/user-b/transactions/{txId}` | `user-b` (propietario) | Denegado (`HTTP 403`) | Caso 2 en Firestore Emulator: lectura cruzada (`GET`, `2a`) rechazada con `HTTP 403 PERMISSION_DENIED`. |
+| Crear/escribir documento en ruta ajena | `user-a` escribe en `/users/user-b/transactions/{txId}` | `user-b` (propietario) | Denegado (`HTTP 403`) | Caso 2 en Firestore Emulator: escritura cruzada (`PATCH`, `2b`) rechazada con `HTTP 403 PERMISSION_DENIED`. |
 | Cliente sin sesión | — (anónimo) | — | Denegado (`HTTP 403`) | Caso 3 en Firestore Emulator: lectura y escritura anónima sobre `/users/user-a/transactions/...` rechazadas con `HTTP 403`. |
 | Payloads inválidos del propio usuario (6 variantes) | `user-a` sobre su propia ruta | — | Denegado (`HTTP 403`) | Caso 4 en Firestore Emulator: rechazados `amount: -10`, `amount: 0`, `amount: 2000000`, `type: "transfer"`, campo `extra: "hack"` y `title: "   "` (6/6 `HTTP 403`). |
 | Rutas fuera de la subcolección permitida | `user-a` sobre `/public/doc1` y `/users/user-a` | — | Denegado (`HTTP 403`) | Caso 5 en Firestore Emulator: denegación por defecto (`No matching allow statements`, `HTTP 403`). |
@@ -124,7 +124,7 @@ Revisión razonada de controles OWASP MASVS aplicables al alcance académico de 
 | STORAGE-2: datos sensibles | Sí | Los movimientos se guardan solo en memoria (modo demo) o aislados por `uid` en Cloud Firestore; los campos de contraseña emplean `obscureText: true`; no existen `print`/`debugPrint` con contraseñas, tokens ni montos financieros. |
 | PRIVACY-1: minimización de datos | Sí | Cada transacción almacena estrictamente 5 campos (`title`, `category`, `amount`, `type`, `date`), forzados por `data.keys().hasOnly(...)` en `firestore.rules`. Open-Meteo usa coordenadas fijas de Cusco sin solicitar ubicación GPS ni SDKs de analítica/publicidad. |
 | RESILIENCE-1: manejo de errores | Sí | Captura `on Object` en `MovementsBloc`, `AuthBloc`, `WeatherBloc` y `HttpWeatherRepository`; traducción de excepciones de transporte, protocolo, formato y Firestore a mensajes estables de dominio sin exponer trazas ni cuerpos HTTP crudos. |
-| CODE-1: calidad y análisis estático | Sí | `flutter analyze` con `flutter_lints ^6.0.0` termina con `No issues found!`; `138/138` pruebas aprobadas; cobertura de líneas `90.77 %` (`1 445 / 1 592`); AAB firmado verificado con `jarsigner -verify` (`jar verified.`). |
+| CODE-1: calidad y análisis estático | Sí | `flutter analyze` con `flutter_lints ^6.0.0` termina con `No issues found!`; `138/138` pruebas aprobadas; cobertura de líneas `90.83 %` (`1 446 / 1 592`); AAB firmado recompilado desde `HEAD` y verificado con `jarsigner -verify` (`jar verified.`). |
 | PLATFORM-1: configuración de plataforma | Sí | `applicationId = pe.edu.unsaac.wallet_unsaac`, `minSdk = 24`, `targetSdk = 36`, `compileSdk = 36`; única actividad exportada (`MainActivity` con `MAIN/LAUNCHER`); firma condicional `release` en `build.gradle.kts` con certificado `SHA384withRSA`. |
 
 ## 6. Hallazgos

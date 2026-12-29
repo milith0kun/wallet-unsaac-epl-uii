@@ -40,7 +40,7 @@ Revisión explícita de prácticas de rendimiento Flutter:
 - **Listas (`ListView` vs `ListView.builder`):** `WalletHomePage` utiliza `ListView` con `...movements.map(...)`, lo que ofrece excelente fluidez para el volumen típico de la evaluación sin jank en hilo UI; si el historial escalara a cientos de movimientos, se recomienda migrar a `CustomScrollView` con `SliverList.builder`.
 - **Cálculo del panel:** `DashboardCalculator.calculate` es una función pura determinista sin llamadas a red ni a `DateTime.now()`. Tras la optimización `hasDateBounds` (`63402fa`), procesar 1 000 movimientos sin filtro toma `0.170 ms` (1.0 % del presupuesto de `16.67 ms` a 60 fps), evitando introducir cachés con estado innecesarias.
 - **Animaciones de gráficas:** `PieChart` y `BarChart` de `fl_chart 1.3.0` operan dentro del presupuesto de UI (`máx. 8.03 ms`); los 13 frames raster > `16.67 ms` (`P99 17.38 ms`) ocurren durante transiciones iniciales sobre la GPU virtualizada del emulador.
-- **Tamaño del AAB y dependencias:** `build/app/outputs/bundle/release/app-release.aab` ocupa **`53.51 MB` (`56,112,991 bytes`)** al empaquetar las arquitecturas nativas (`armeabi-v7a`, `arm64-v8a`, `x86_64`), el motor Flutter/Impeller y los SDK de Firebase; Google Play entrega solo el *split* de la arquitectura del dispositivo. Todas las dependencias declaradas en `pubspec.yaml` (`flutter_bloc`, `go_router`, `equatable`, `firebase_core`, `firebase_auth`, `cloud_firestore`, `http`, `fl_chart`, `cupertino_icons`) se utilizan activamente.
+- **Tamaño del AAB y dependencias:** `build/app/outputs/bundle/release/app-release.aab` ocupa **`53.51 MB` (`56,112,759 bytes`, SHA-256 `5D454CE8EDDC91BF7DB5C5DE9263ED023C4D26C1A091ABBE8218148479B845CA`)** al empaquetar las arquitecturas nativas (`armeabi-v7a`, `arm64-v8a`, `x86_64`), el motor Flutter/Impeller y los SDK de Firebase; Google Play entrega solo el *split* de la arquitectura del dispositivo. Todas las dependencias declaradas en `pubspec.yaml` (`flutter_bloc`, `go_router`, `equatable`, `firebase_core`, `firebase_auth`, `cloud_firestore`, `http`, `fl_chart`, `cupertino_icons`) se utilizan activamente.
 
 ## 4. Pruebas de rendimiento
 
@@ -52,9 +52,9 @@ flutter analyze
 
 flutter test --coverage
 # Resultado: 138/138 pruebas en verde (46 aceptación + 72 base + 20 widget)
-# Cobertura (coverage/lcov.info): 90.77 % (1 445 / 1 592 líneas)
-#   Dominio: 136/143 (95.10 %) · Datos: 224/257 (87.16 %)
-#   Presentación: 933/1009 (92.47 %) · Core/App: 152/183 (83.06 %)
+# Cobertura (coverage/lcov.info): 90.83 % (1 446 / 1 592 líneas)
+#   Dominio: 136/143 (95.10 %) · Datos: 223/257 (86.77 %)
+#   Presentación: 935/1009 (92.67 %) · Core/App: 152/183 (83.06 %)
 
 flutter run --profile --trace-startup
 # Resultado en emulator-5554 (build/start_up_info.json):
